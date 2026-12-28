@@ -1,0 +1,45 @@
+name: 開卡給下一個人
+description: 請某個角色做一件事。開好後到 Slack 通知對方。
+body:
+  - type: input
+    id: to
+    attributes:
+      label: 交給誰
+      description: "角色和 GitHub 帳號，例如 R3 @Gou935"
+    validations:
+      required: true
+  - type: input
+    id: reviewer
+    attributes:
+      label: 誰審核
+      description: "照 AGENTS.md 的順序，不能和做的人相同，例如 R4 @welovepython"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 要做什麼
+      description: "一張卡只寫一件事"
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: 為什麼需要
+      description: "沒有做會怎樣"
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 做到什麼程度算完成
+      description: "一條一條寫，審核者照著就能檢查"
+    validations:
+      required: true
+  - type: textarea
+    id: ref
+    attributes:
+      label: 相關檔案或連結
+      description: "接續別張卡時寫「來自 #卡號」，沒有就寫「無」。不要貼金鑰、密碼、帳號 ID"
+    validations:
+      required: true
