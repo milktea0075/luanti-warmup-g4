@@ -1,6 +1,0 @@
-# 金鑰、名冊、核准檔與執行產物，不可上傳
-receipt.key
-roster.json
-approval.json
-receipts/
-__pycache__/
