@@ -1,0 +1,7 @@
+{
+  "account": "FILL_APPROVED_12_DIGIT_COURSE_ACCOUNT",
+  "instance": "FILL_GAME_INSTANCE_ID",
+  "vpc": "FILL_VPC_ID",
+  "eni": "FILL_NETWORK_INTERFACE_ID",
+  "group": "FILL_GAME_SECURITY_GROUP_ID"
+}
