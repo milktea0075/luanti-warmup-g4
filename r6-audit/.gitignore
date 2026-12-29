@@ -1,0 +1,21 @@
+# 僅提交範本與去識別化的結果。現場資料另存於受限目錄。
+__pycache__/
+*.py[cod]
+.venv/
+.private/
+*.local.*
+*.log
+*.jsonl
+*.pem
+*.key
+.env*
+*.csv
+!*.example.csv
+*.sqlite3*
+baseline.json
+team.json
+cloud.json
+approval.json
+course.json
+roster.json
+receipts/
