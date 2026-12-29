@@ -69,6 +69,12 @@ fields @timestamp, @ingestionTime, @logStream
 3. 在未掛主機的隔離群組，用替換了群組 ID 的獨立篩選器與測試告警驗證。安排核准的無害規則變更，記錄事件、投遞、告警、實收、解除。不得撤除正式遊戲規則測試。模擬告警只驗後半段。
 4. `RevokeSecurityGroupIngress`、`AuthorizeSecurityGroupIngress`、`ModifySecurityGroupRules` 分列。單一告警可能涵蓋多次操作，收到一封信不等於只發生一次。拒絕的請求另列。由 R3 比對規則實況，R5 再做外部測試。
 
+**T18 雙欄位覆核**　同時檢查 `requestParameters.groupId` 和 `requestParameters.ModifySecurityGroupRulesRequest.GroupId`。CloudWatch 稽核包含新增、撤銷及修改。EventBridge 回補觸發僅對撤銷及修改作比對。下方指令唯讀列印參考式。先由 R3 核對隔離副本，並請 R5 驗收通知，不能直接套用到正式 SG。若現場只有單一路徑，`guard.py before-arm` 不通過。它不會代為更新規則。
+
+```powershell
+python -c "import guard,json,r6; print(json.dumps(guard.event_pattern(r6.config()['group']),indent=2))"
+```
+
 ### [T19 備份稽核](https://github.com/milktea0075/luanti-warmup-g4/issues/19) · R4 協作
 
 1. 檢查版本控制及既有 Trail 的進階選取器。`py r6.py plan` 的 T19 是單一條件片段，僅涵蓋本組備份桶的 `DeleteObject`、`DeleteObjects`。如需調整，先保存及合併現有條件，保留管理事件和其他選取器。禁止拿這段覆蓋整份設定。
@@ -81,7 +87,8 @@ fields @timestamp, @ingestionTime, @logStream
 fields eventTime, @ingestionTime, eventName, eventID, requestID, userIdentity.principalId,
        requestParameters.key, requestParameters.versionId, errorCode
 | filter awsRegion = "ap-southeast-2"
-| filter (eventSource = "ec2.amazonaws.com" and requestParameters.groupId = "<GAME_SG_ID>"
+| filter (eventSource = "ec2.amazonaws.com" and (requestParameters.groupId = "<GAME_SG_ID>"
+          or requestParameters.ModifySecurityGroupRulesRequest.GroupId = "<GAME_SG_ID>")
           and eventName in ["RevokeSecurityGroupIngress","AuthorizeSecurityGroupIngress","ModifySecurityGroupRules"])
       or (eventSource = "s3.amazonaws.com" and eventCategory = "Data"
           and requestParameters.bucketName = "<BACKUP_BUCKET>" and eventName in ["DeleteObject","DeleteObjects"])
@@ -110,6 +117,7 @@ py timeline.py --cloud --start $start --end $end --roster .private/roster.csv --
 ```
 
 - 沒有領用表就拿掉 `--roster .private/roster.csv`。離線可用 `--input .private/trail.json` 取代 `--cloud`，格式為含 `Records` 陣列的 CloudTrail JSON。輸出檔必須是新檔。查詢上限每次 8 小時，會多查前 15 分、後 30 分，再依 eventTime 篩選。延遲或漏件時用原始檔補核。
+- 除遊戲 SG 與備份以外，時間線追蹤本組主題刪除、告警刪除與動作開關、Trail 停止記錄及遊戲主機終止。告警動作停用時，即使狀態轉為 ALARM 也要另查通知是否實收。
 - 以 eventID 去重，保留錯誤。僅納入指定資源、帳號、區域和明列的 API。未直接列出主機的標籤式 SSM、只有規則 ID 的變更、SSH、容器和遊戲內動作需另查。SSM 命令要核對 command ID 與執行結果。批次和單項紀錄不直接相加。
 - `UNVERIFIED` 缺證據，`OVERLAP` 領用衝突，`ASSIGNED_ONLY` 只到分派組別，`REVIEW_LOGIN` 有登入索引仍待人工覆核。工作階段尾碼僅為線索。不得把共用角色、來源 IP、攻擊機名稱或同機登入當成個人操作證明。
 - 依 [事故表](incident.example.csv) 補上發現、通知、接手、技術修復、握手、原玩家及地圖確認。API 受理不代表已執行成功。重疊中斷用時間區間聯集，每次異動後重新驗證。

@@ -44,10 +44,15 @@ def pages(client, method, key, **kw):
         yield from page.get(key, [])
 
 
+def group_paths(sg):
+    return [{"groupId": [sg]}, {"ModifySecurityGroupRulesRequest": {"GroupId": [sg]}}]
+
+
 def definitions(sg, bucket):
     conditions = " || ".join(f'($.eventName = "{v}")' for v in CHANGES)
     pattern = ('{ ($.eventSource = "ec2.amazonaws.com") && '
-               f'($.awsRegion = "{REGION}") && ($.requestParameters.groupId = "{sg}") '
+               f'($.awsRegion = "{REGION}") && (($.requestParameters.groupId = "{sg}") || '
+               f'($.requestParameters.ModifySecurityGroupRulesRequest.GroupId = "{sg}")) '
                '&& (' + conditions + ') && ($.errorCode NOT EXISTS) }')
 
     def metric(group, name, expr, dimensionless_metric):
@@ -78,12 +83,16 @@ def samples(sg):
              "R6 joins game. List of players: R6", "R6 [192.0.2.7] failed login."]
     base = dict(eventSource="ec2.amazonaws.com", awsRegion=REGION,
                 requestParameters={"groupId": sg}, eventName=CHANGES[0])
-    events = [dict(base, eventName=n) for n in CHANGES] + [
+    modify = dict(base, eventName="ModifySecurityGroupRules")
+    nested = dict(modify, requestParameters={"ModifySecurityGroupRulesRequest": {"GroupId": sg}})
+    events = [base, dict(base, eventName="AuthorizeSecurityGroupIngress"), nested, modify,
+        dict(nested, errorCode="AccessDenied"),
+        dict(modify, requestParameters={"ModifySecurityGroupRulesRequest": {"GroupId": "sg-other"}}),
         dict(base, errorCode="AccessDenied"),
         dict(base, requestParameters={"groupId": "sg-other"}),
         dict(base, awsRegion="us-east-1"), dict(base, eventName="DescribeSecurityGroups")]
     return {"T17": ([header + s for s in lines], [1, 2]),
-            "T18": ([json.dumps(e) for e in events], [1, 2, 3])}
+            "T18": ([json.dumps(e) for e in events], [1, 2, 3, 4])}
 
 
 def metric_ok(logs, desired, replay):
@@ -206,7 +215,7 @@ def checks(c, client):
     yield "T18 Standard 稽核群組", lambda: log_ok(AUDIT)
     yield "T18 Trail 啟用及投遞設定", trail
     yield "T18 管理寫入選取器", lambda: scopes(0)
-    yield "T18 異動指標與 7 筆合成樣本", lambda: metric_ok(logs, names["T18"], replay["T18"])
+    yield "T18 兩種群組欄位與 10 筆合成樣本", lambda: metric_ok(logs, names["T18"], replay["T18"])
     yield "T18 告警動作、門檻與目的地", alarm
     yield "T18 SNS 有已確認訂閱且無待確認", notifications
     yield "T19 本組備份桶的兩種刪除 API", lambda: scopes(1)

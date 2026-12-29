@@ -216,5 +216,71 @@ class Guard(unittest.TestCase):
         self.assertFalse(guard.rule_ok(C, events_api, "tick"))
 
 
+class EventCoverage(unittest.TestCase):
+    def test_t18_shapes(self):
+        data, match = r6.samples(C["group"])["T18"]
+        self.assertEqual(len(data), 10)
+        self.assertEqual(match, [1, 2, 3, 4])
+        self.assertNotIn("groupId", json.loads(data[2])["requestParameters"])
+        pattern = r6.definitions(C["group"], C["bucket"])["T18"]["filterPattern"]
+        for name in ("requestParameters.groupId", "requestParameters.ModifySecurityGroupRulesRequest.GroupId"):
+            self.assertIn(name, pattern)
+
+    def test_modify_nested_and_flat(self):
+        wrapped = {"ModifySecurityGroupRulesRequest": {"GroupId": C["group"]}}
+        e = dict(E, eventName="ModifySecurityGroupRules")
+        self.assertEqual(events(e)[0]["resource"], "game-sg")
+        self.assertEqual(events(dict(e, requestParameters=wrapped))[0]["resource"], "game-sg")
+        self.assertEqual(events(dict(e, requestParameters=wrapped, errorCode="Denied"))[0]["result"], "API_ERROR")
+
+    def test_nested_wrong_or_malformed(self):
+        for obj in (None, "invalid", {"GroupId": "sg-other"}):
+            e = dict(E, eventName="ModifySecurityGroupRules",
+                     requestParameters={"ModifySecurityGroupRulesRequest": obj})
+            self.assertFalse(events(e))
+
+    def test_guard_requires_both_paths(self):
+        api = Mock()
+        arn = f"arn:aws:lambda:{r6.REGION}:{ACCT}:function:{r6.GUARD}"
+        api.get_paginator.return_value.paginate.return_value = [{"Targets": [dict(Arn=arn)]}]
+        expected = guard.event_pattern(C["group"])
+        def check(pattern):
+            api.describe_rule.return_value = dict(State="ENABLED", EventPattern=json.dumps(pattern))
+            return guard.rule_ok(C, api, "revoke")
+        self.assertTrue(check(expected))
+        params = expected["detail"]["requestParameters"]
+        params["$or"].reverse()
+        self.assertTrue(check(expected))
+        params["$or"].append({"groupId": ["other"]})
+        self.assertFalse(check(expected))
+        expected["detail"]["requestParameters"] = {"groupId": [C["group"]]}
+        self.assertFalse(check(expected))
+        api.put_rule.assert_not_called()
+
+    def test_topic_scope(self):
+        e = dict(E, eventSource="sns.amazonaws.com", eventName="DeleteTopic")
+        arn = f"arn:aws:sns:{r6.REGION}:{ACCT}:{r6.TOPIC}"
+        self.assertEqual(events(dict(e, requestParameters={"topicArn": arn}))[0]["resource"], "alarms-topic")
+        self.assertFalse(events(dict(e, requestParameters={"topicArn": arn + "-other"})))
+
+    def test_alarm_scope(self):
+        for op in ("DeleteAlarms", "DisableAlarmActions", "EnableAlarmActions"):
+            e = dict(E, eventSource="monitoring.amazonaws.com", eventName=op)
+            self.assertTrue(events(dict(e, requestParameters={"alarmNames": [r6.ALARM]})))
+            self.assertFalse(events(dict(e, requestParameters={"alarmNames": ["elsewhere"]})))
+
+    def test_trail_scope(self):
+        e = dict(E, eventSource="cloudtrail.amazonaws.com", eventName="StopLogging")
+        self.assertTrue(events(dict(e, requestParameters={"name": r6.TRAIL})))
+        self.assertFalse(events(dict(e, requestParameters={"name": "other"})))
+
+    def test_termination_scope(self):
+        def termination(instance):
+            return dict(E, eventName="TerminateInstances", requestParameters={
+                "instancesSet": {"items": [{"instanceId": instance}]}})
+        self.assertTrue(events(termination(GAME)))
+        self.assertFalse(events(termination(NODE)))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2,17 +2,25 @@
 
 **2026/12/29 台北時間，狀態為待現場驗收。** 本表記錄查核當下的設定與已知缺口，供 R1 排定開場工作。開打前請依 [值班手冊](README.md) 重查，避免引用過期狀態。
 
+## 12/29 15:03 最新唯讀複查
+
+- **R3 與 R6**　回補參數已是 `armed`，撤銷事件與定時巡檢已啟用，舊 probe 規則停用。這次無明示保留並行數。線上 EventBridge 規則及 T18 指標篩選器都只比對 `groupId`，未納入 `ModifySecurityGroupRulesRequest.GroupId`。本 PR 補上兩種格式和覆核條件，未改線上規則。請 R3 先核對當次維護授權，另在隔離群組驗證。
+- **R1 與 R5**　SNS 主題有 6 筆確認訂閱，外部 UDP 告警為 ALARM，備份刪除與 SG 異動為 OK，三者的告警動作皆停用。訂閱存在無法證明通知實收，請確認是否為預定暫停，另驗證完整通知路徑。
+- **R6 稽核**　回查近七天 CloudTrail，12/24 18:11:50 有上述三項的 DisableAlarmActions，樣本內未見相對應的 EnableAlarmActions。該主題於 12/24 19:59:47 有 DeleteTopic，12/29 14:23:51 有 CreateTopic。三筆均為共用角色工作階段，無 API 錯誤。無法據此判定操作者本人或意圖。詳見 [R1 覆核意見](https://github.com/milktea0075/luanti-warmup-g4/pull/30#issuecomment-8177072742)。
+
+## 12/29 早期快照，僅供對照
+
 | 項目 | 唯讀查核所得 | 開場前由誰補證 |
 | --- | --- | --- |
 | T16 | 最初查到主機停止、遊戲群組不存在。之後 CloudTrail 出現 13:45:31 的 StartInstances。13:45:49 建立遊戲群組並有串流收件。13:45 至 13:52:52 未在本機串流查到加入樣本 | R2、R5 協助登入、離開和重連。R6 核對新日誌 |
-| T17 | 遊戲群組目前有 0 條篩選器。前一輪保存的查詢仍在。查詢本身不產生指標 | R6 確認無重複後建立 G4PlayerJoins。R5 比對同時段總和 |
+| T17 | 遊戲群組當時有 0 條篩選器。前一輪保存的查詢仍在。查詢本身不產生指標 | R6 確認無重複後建立 G4PlayerJoins。R5 比對同時段總和 |
 | T18 | Trail 正在記錄並投遞至稽核群組。G4GameSGChanges 存在。告警狀態 OK，ActionsEnabled 為 false。告警指定的 luanti-g4-alarms 查詢回傳 NotFound，列舉亦無此主題 | R1、R5 先修復核准收件路徑。R6 與 R3 做獨立測試，記實際收件時間。不要把舊 Slack 目的地當成替代 |
 | T19 | 管理寫入和本組備份桶 DeleteObject、DeleteObjects 選取條件皆在。S3 版本控制為 Enabled | R4 在 test/ 驗證刪除標記、還原與版本內容。R6 再核對事件 |
 | 回補 | 回補開關 paused。Guard 保留並行數 0。撤銷事件與每分鐘巡檢皆 DISABLED。舊設定所指的主機、網卡、SG、SSM 名稱與原 UDP 基準相符 | R3 與 R6 驗證維護模式與回退。單切換參數無法恢復運作 |
 
 查核依據為雪梨區的 DescribeInstances、LookupEvents、DescribeLogGroups、DescribeLogStreams、FilterLogEvents、DescribeMetricFilters、DescribeAlarms、GetTopicAttributes、ListTopics、GetTrail、GetTrailStatus、GetEventSelectors、GetBucketVersioning、GetParameter、GetFunctionConfiguration、GetFunctionConcurrency、DescribeRule 與 ListTargetsByRule。未變更 AWS 設定，未發送通知。
 
-## 12/29 下午補查
+## 12/29 14:32 補查，僅供對照
 
 上表保留較早的快照。14:32 再查時，原 SNS 主題已可讀，有 5 筆確認訂閱。第四組 17 項指標告警中有 4 項動作啟用，SG 異動、備份刪除、外部 UDP 三項的動作仍停用。備份桶亦有獨立事件設定指向同一主題，兩條路都要確認實收。14:09:36 至 14:30:56 的五筆世界備份相隔 320 秒，僅作新鮮度門檻參考。當次未寄信、未還原。
 
@@ -20,9 +28,11 @@
 
 | 驗證 | 結果 | 不涵蓋的項目 |
 | --- | --- | --- |
-| Python 離線測試 | 28/28 通過。含換手時間、重複事件、跨帳號、錯誤資源、停用動作、暫停回讀與衝突 | 不會建立資源，不能證明雲端收件 |
+| Linux 整合測試 | [分項紀錄](LEVEL5.md) 共 152/152 通過。R1 共用 64 項、R6 稽核 36 項與 Level 5 防護 52 項 | Windows 雙機、實收及復原皆待驗 |
+| 其中原有 R6 離線測試 | 28/28 通過。含換手時間、重複事件、跨帳號、錯誤資源、停用動作、暫停回讀與衝突 | 不會建立資源，不能證明雲端收件 |
 | CloudWatch TestMetricFilter · T17 | 7 筆合成訊息中第 1、2 筆命中。IPv4、IPv6 加入各一次。離開、逾時、聊天、缺 IP 和失敗登入未命中 | 未寫入指標，本輪真實格式仍待核對 |
-| CloudWatch TestMetricFilter · T18 | 7 筆合成事件中第 1、2、3 筆命中。拒絕、其他 SG、其他區域及讀取事件未命中 | 未對正式 SG 做任何變更，沒有測試寄信 |
+| CloudWatch TestMetricFilter · T18 雙欄位 | 10 筆合成事件符合預期。第 1 至 4 筆命中，含兩種修改格式。拒絕、其他 SG、其他區域及讀取事件未命中 | 只測候選式，已取代上一版 7 筆樣本 |
+| EventBridge TestEventPattern · 回補 | 6 筆合成事件符合預期。第 1、3、4 筆命中，新增規則、其他 SG 及拒絕請求未命中 | 未寫入規則、觸發回補或送信。仍需隔離實測 |
 | 12/24 CloudTrail 回放 | 用時間線程式核心及另一組直接篩選條件各查一次。下表 12 筆 API、時刻、工作階段機器尾碼一致 | 僅查所列兩類操作，不代表全場只有 12 筆或 12 次斷線 |
 
 ## 上次三波回放只作驗證樣本

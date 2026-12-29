@@ -12,8 +12,11 @@ import r6
 TW = timezone(timedelta(hours=8))
 INSTANCE = re.compile(r"i-[0-9a-f]{17}")
 TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}")
-HOST = ("StopInstances", "RebootInstances", "StartInstances")
+HOST = ("StopInstances", "RebootInstances", "StartInstances", "TerminateInstances")
 SOURCES = {"ec2.amazonaws.com": HOST + r6.CHANGES, "s3.amazonaws.com": r6.DELETE,
+           "sns.amazonaws.com": ("DeleteTopic",),
+           "monitoring.amazonaws.com": ("DeleteAlarms", "DisableAlarmActions", "EnableAlarmActions"),
+           "cloudtrail.amazonaws.com": ("StopLogging",),
            "ssm.amazonaws.com": ("SendCommand", "StartSession")}
 COLUMNS = ("time_tw", "event_id", "api", "result", "resource", "role_ref", "session_machine",
            "round", "team", "operator_to_review", "attribution", "assignment_ref", "login_ref",
@@ -72,8 +75,26 @@ def resource(e, c):
             or e.get("recipientAccountId") != c["account"]):
         return None
     p = e.get("requestParameters") or {}
+    if not isinstance(p, dict):
+        return None
     if name in r6.CHANGES:
-        return "game-sg" if p.get("groupId") == c["group"] else None
+        wrapped = p.get("ModifySecurityGroupRulesRequest")
+        nested = wrapped.get("GroupId") if isinstance(wrapped, dict) else None
+        return "game-sg" if c["group"] in (p.get("groupId"), nested) else None
+    if name == "DeleteTopic":
+        arn = f"arn:aws:sns:{r6.REGION}:{c['account']}:{r6.TOPIC}"
+        return "alarms-topic" if p.get("topicArn") == arn else None
+    if src == "monitoring.amazonaws.com":
+        names = p.get("alarmNames")
+        if isinstance(names, dict):
+            names = names.get("member")
+        if isinstance(names, list) and any(isinstance(a, str) and a.startswith("luanti-g4-")
+                                           for a in names):
+            return "g4-alarm"
+        return None
+    if name == "StopLogging":
+        arn = f"arn:aws:cloudtrail:{r6.REGION}:{c['account']}:trail/{r6.TRAIL}"
+        return "g4-trail" if p.get("name") in (r6.TRAIL, arn) else None
     if name in r6.DELETE:
         if p.get("bucketName") != c["bucket"] or e.get("eventCategory") != "Data":
             return None

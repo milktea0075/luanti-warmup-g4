@@ -52,6 +52,20 @@ def binding(c, client):
             and [r["CidrIp"] for r in rule["IpRanges"]] == ["0.0.0.0/0"])
 
 
+def event_pattern(group):
+    """Readiness reference only. No put_rule or automatic enable."""
+    return {
+        "source": ["aws.ec2"],
+        "detail-type": ["AWS API Call via CloudTrail"],
+        "detail": {
+            "eventSource": ["ec2.amazonaws.com"],
+            "eventName": ["RevokeSecurityGroupIngress", "ModifySecurityGroupRules"],
+            "requestParameters": {"$or": r6.group_paths(group)},
+            "errorCode": [{"exists": False}],
+        },
+    }
+
+
 def rule_ok(c, events, kind):
     name = PREFIX + kind
     rule = events.describe_rule(Name=name)
@@ -62,13 +76,16 @@ def rule_ok(c, events, kind):
     if kind == "tick":
         return rule.get("ScheduleExpression") == "rate(1 minute)"
     pattern = json.loads(rule["EventPattern"])
-    detail = pattern["detail"]
-    return (pattern.get("source") == ["aws.ec2"]
-            and pattern.get("detail-type") == ["AWS API Call via CloudTrail"]
-            and detail.get("eventSource") == ["ec2.amazonaws.com"]
-            and detail["requestParameters"]["groupId"] == [c["group"]]
-            and set(detail["eventName"]) == {"RevokeSecurityGroupIngress", "ModifySecurityGroupRules"}
-            and detail.get("errorCode") == [{"exists": False}])
+    target = event_pattern(c["group"])
+    # Conservative check for our reviewed form. Never accept an unscoped OR.
+    def normalize(value):
+        if isinstance(value, list):
+            return sorted((normalize(item) for item in value), key=lambda x: json.dumps(x, sort_keys=True))
+        if isinstance(value, dict):
+            return {k: normalize(v) for k, v in value.items()}
+        return value
+    return json.dumps(normalize(pattern), sort_keys=True) == json.dumps(normalize(target), sort_keys=True)
+
 
 
 def probes(c, client):
