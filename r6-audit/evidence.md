@@ -12,6 +12,10 @@
 
 查核依據為雪梨區的 DescribeInstances、LookupEvents、DescribeLogGroups、DescribeLogStreams、FilterLogEvents、DescribeMetricFilters、DescribeAlarms、GetTopicAttributes、ListTopics、GetTrail、GetTrailStatus、GetEventSelectors、GetBucketVersioning、GetParameter、GetFunctionConfiguration、GetFunctionConcurrency、DescribeRule 與 ListTargetsByRule。未變更 AWS 設定，未發送通知。
 
+## 12/29 下午補查
+
+上表保留較早的快照。14:32 再查時，原 SNS 主題已可讀，有 5 筆確認訂閱。第四組 17 項指標告警中有 4 項動作啟用，SG 異動、備份刪除、外部 UDP 三項的動作仍停用。備份桶亦有獨立事件設定指向同一主題，兩條路都要確認實收。14:09:36 至 14:30:56 的五筆世界備份相隔 320 秒，僅作新鮮度門檻參考。當次未寄信、未還原。
+
 ## 已做的驗證
 
 | 驗證 | 結果 | 不涵蓋的項目 |

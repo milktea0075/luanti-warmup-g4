@@ -11,3 +11,11 @@ __pycache__/
 .env*
 *.csv
 !*.example.csv
+*.sqlite3*
+baseline.json
+team.json
+cloud.json
+approval.json
+course.json
+roster.json
+receipts/
