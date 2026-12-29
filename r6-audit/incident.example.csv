@@ -1,0 +1,1 @@
+round,incident_id,api_event_id,source_ref,command_or_version_ref,observed_at,detected_at,notified_at,owner_role,accepted_at,technical_recovery_at,handshake_at,original_player_at,world_verified_at,player_impact,reviewer_role,evidence_ref
