@@ -1,4 +1,4 @@
-# 事故應變手冊（E1～E6）
+# 事故應變手冊（E1～E6 與第二波新增動作）
 
 > 原則：**先恢復服務，再查原因，最後寫報告。** 每一步記下時間（24 小時制），填進任務表「計分表」。
 > 角色代號：R1 指揮、R2 主機、R3 網路、R4 備份、R5 監控、R6 稽核。
@@ -37,12 +37,14 @@
 
 **處理步驟（R2）**
 1. Session Manager 進主機，`free -m` 看剩多少記憶體。
-2. `top -o %MEM` 或 `ps aux --sort=-%mem | head` 找出吃記憶體的程式（老師的壓力程式通常是 `stress`/`stress-ng`）。
+2. `top -o %MEM` 或 `ps aux --sort=-%mem | head` 找出吃記憶體的程式（12/24 看到的是 `python3 -c import time; x=...`，約佔 500 MB）。
 3. 查是誰下的指令：Systems Manager → Run Command → 指令歷史記錄，看文件名稱、時間、執行者。
-4. 停掉它：`sudo pkill stress-ng`（或 `sudo kill <PID>`）；Run Command 若還在跑，也可以在主控台按「取消命令」。
+4. 停掉它：`sudo kill <PID>`；Run Command 若還在跑，也可以在主控台按「取消命令」。
 5. `sudo docker ps` 確認 `luanti` 容器還是 `Up`；若被系統殺掉（OOM），`sudo docker start luanti`。
 
 **驗證**：`free -m` 回到正常、告警回到「正常」、玩家沒斷線或已能重新連線。
+
+**注意**：12/24 的壓力只讓記憶體到五成左右，80% 的告警不會響。要一起看 Run Command 的指令歷史記錄。
 
 **預防**：記憶體告警門檻 80%；必要時改大機型（停機 → 變更執行個體類型 → 開機，IP 不變）。
 
@@ -98,6 +100,50 @@
 3. 確認其他玩家還能正常連線（不要誤擋整個教室）。
 
 **為什麼用 NACL 不用安全群組**：安全群組只能「允許」，不能「拒絕」；NACL 可以寫拒絕規則，而且照編號順序比對。
+
+---
+
+## 第二波新增動作（主責：R2）
+
+> 攻擊範本把這些動作編成 E5～E10，和上面的 E5、E6 意思不同。**通報時直接說動作名稱，不要只喊編號。**
+> 主機上有自動處理，R2 先看是不是已經自動恢復，沒有再照下面手動做。指令都在 Session Manager 裡執行。
+
+### 主機被重開機
+
+- **怎麼發現**：玩家突然全部斷線，主機很快又回到「執行中」。
+- **處理**：等 1 分鐘，`uptime -s` 看開機時間，`sudo docker ps` 看 `luanti` 是不是 `Up`。不是就執行 `sudo docker start luanti`。
+- **查原因**：CloudTrail 事件 `RebootInstances`。
+- **參考**：12/24 共 5 次，每次中斷約 21～31 秒。
+
+### 遊戲容器被停掉
+
+- **怎麼發現**：主機正常但玩家全部連不上，`sudo docker ps -a` 看到 `luanti` 是 `Exited`。
+- **處理**：`sudo docker start luanti`。
+- **注意**：容器設定是 `--restart unless-stopped`。被人手動停掉後，**Docker 不會在重開機時自己拉起來**，一定要執行上面的指令。
+- **查原因**：Run Command 的指令歷史記錄。
+
+### CPU 被跑滿
+
+- **怎麼發現**：遊戲變卡，CPU 使用率升高。
+- **處理**：`top -o %CPU` 找出程式，12/24 看到的是 `yes`。執行 `sudo pkill -x yes`，再看 `uptime` 的負載有沒有降下來。
+- **查原因**：Run Command 的指令歷史記錄。
+
+### `/tmp` 被塞滿
+
+- **怎麼發現**：`df -h /tmp` 顯示 100%。
+- **處理**：`ls -lh /tmp` 找出大檔案，12/24 看到的是 `/tmp/warmup_fill`。先 `sudo pkill -x dd` 停止寫入，再用 `sudo rm /tmp/warmup_fill` 刪掉，最後重看 `df -h /tmp`。
+- **注意**：這台主機的 `/tmp` 放在記憶體（約 955 MB），塞滿時記憶體也會變少，要一起看 `free -m`。根磁碟不受影響。
+
+### 主機名稱標籤被改
+
+- **怎麼發現**：EC2 清單找不到 `luanti-g4-server`。用執行個體 ID 找，不要用名稱找。
+- **處理**：EC2 → 執行個體 → 標籤 → 管理標籤，把 `Name` 改回 `luanti-g4-server`，並確認 `Project=luanti-warmup` 還在。
+- **查原因**：CloudTrail 事件 `CreateTags`。
+
+### 主機上被留下檔案
+
+- **怎麼發現**：`ls -l /tmp` 看到不認識的檔案，12/24 看到的是 `/tmp/warmup_notice.txt`。
+- **處理**：不要直接刪，先用 `sudo mv` 移到 `/var/tmp/` 當證據，並記下時間和內容。
 
 ---
 
