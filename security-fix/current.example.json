@@ -1,0 +1,11 @@
+{
+  "game_instance": "sample-game",
+  "network_interface": "sample-interface",
+  "security_groups": ["sample-game-group"],
+  "udp30000_sources": ["sample-approved-source"],
+  "world_mount": "sample-unverified-volume:/world",
+  "world_id": "sample-world",
+  "container_image": "sample-pinned-image",
+  "backup_versioning": "Enabled",
+  "monitor_routes": ["sample-r5-30s", "sample-aws-60s"]
+}
