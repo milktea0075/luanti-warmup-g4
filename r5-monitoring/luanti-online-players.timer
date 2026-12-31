@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Luanti OnlinePlayers metric publisher every 1 minute
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=luanti-online-players.service
+
+[Install]
+WantedBy=timers.target

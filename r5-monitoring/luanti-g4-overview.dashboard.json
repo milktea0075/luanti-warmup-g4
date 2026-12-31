@@ -1,0 +1,121 @@
+{
+  "widgets": [
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 0,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "luanti-g4-server CPU Utilization (%)",
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "ap-southeast-2",
+        "period": 300,
+        "stat": "Average",
+        "metrics": [
+          [ "AWS/EC2", "CPUUtilization", "InstanceId", "i-0b9e1b40a80165be0", { "label": "CPU (%)" } ]
+        ],
+        "yAxis": {
+          "left": {
+            "min": 0,
+            "max": 100
+          }
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 0,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "luanti-g4-server Memory Used (%)",
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "ap-southeast-2",
+        "period": 60,
+        "stat": "Average",
+        "metrics": [
+          [ "CWAgent", "mem_used_percent", "InstanceId", "i-0b9e1b40a80165be0", { "label": "Memory Used (%)" } ]
+        ],
+        "annotations": {
+          "horizontal": [
+            {
+              "label": "High Memory Threshold (80%)",
+              "value": 80,
+              "color": "#d62728"
+            }
+          ]
+        },
+        "yAxis": {
+          "left": {
+            "min": 0,
+            "max": 100
+          }
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 6,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "luanti-g4-server Disk Used / (%)",
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "ap-southeast-2",
+        "period": 60,
+        "stat": "Average",
+        "metrics": [
+          [ "CWAgent", "disk_used_percent", "InstanceId", "i-0b9e1b40a80165be0", { "label": "Disk / Used (%)" } ]
+        ],
+        "yAxis": {
+          "left": {
+            "min": 0,
+            "max": 100
+          }
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 6,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "luanti-g4-server Online Players",
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "ap-southeast-2",
+        "period": 60,
+        "stat": "Maximum",
+        "metrics": [
+          [ "Luanti/GameServer", "OnlinePlayers", "InstanceId", "i-0b9e1b40a80165be0", { "label": "Online Players" } ]
+        ],
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        }
+      }
+    },
+    {
+      "type": "log",
+      "x": 0,
+      "y": 12,
+      "width": 24,
+      "height": 6,
+      "properties": {
+        "title": "luanti-g4-server Player Join/Leave Events (List of players)",
+        "region": "ap-southeast-2",
+        "view": "table",
+        "query": "SOURCE '/luanti-g4/server-debug' | fields @timestamp, @message\n| filter @message like /List of players:/\n| sort @timestamp desc\n| limit 20"
+      }
+    }
+  ]
+}
