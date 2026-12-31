@@ -27,13 +27,21 @@
 | R2 | 主機工程師 | T02～T05 → [r2-host/](r2-host/) |
 | R3 | 網路工程師 | T06、T20、T21 |
 | R4 | 儲存與備份工程師 | T07～T11 |
-| R5 | 監控工程師 | T12～T15 |
+| R5 | 監控工程師 | T12～T15 → [r5-monitoring/](r5-monitoring/) |
 | R6 | 紀錄稽核工程師 | T16～T19 |
 
 ## 文件
 
 - [事故應變手冊 E1～E6](docs/runbook.md)：每種事故怎麼發現、誰處理、怎麼修、怎麼驗證
 - [R2 主機說明](r2-host/README.md)：EC2、Elastic IP、User Data、加密硬碟、標籤
+- [R5 監控說明](r5-monitoring/README.md)：CloudWatch Agent、在線人數腳本、5 格儀表板、停擺與高記憶體告警、查詢方式
+
+## 監控查詢方式（R5）
+
+- **儀表板**：AWS 主控台（雪梨 `ap-southeast-2`）→ `CloudWatch → Dashboards → luanti-g4-overview`（CPU、記憶體、硬碟、在線人數、玩家加入／離開紀錄）
+- **告警列表**：`CloudWatch → Alarms → All alarms`（`luanti-g4-ec2-status-check-failed`、`luanti-g4-mem-high`）
+- **遊戲日誌**：`CloudWatch → Logs → Log groups → /luanti-g4/server-debug`（保留 7 天，Logs Insights 可篩選 `List of players:`）
+- **詳細設定檔、腳本與 CLI 查詢指令**：見 [r5-monitoring/README.md](r5-monitoring/README.md)
 
 ## 檔案資料夾慣例
 
